@@ -1,6 +1,6 @@
 #include <iostream>
 #include <string>
-#include <filesystem>
+#include <fstream>
 
 class LitLogger{
 
@@ -14,16 +14,21 @@ public:
 		LitFatal
 	};
 
-	static LitLogger& defaul_LitLogger();
+	static LitLogger& defaul_LitLogger(const std::string& litDumpFilePath = "");
+
 
 	~LitLogger() = default;
 
-	//methods for logger configuration
-	//pass file path as a string and verbose value of type LitVerbose
-	bool configureLitLogger();
-
 private:
-	explicit LitLogger(std::filesystem::path litLoggerFilePath);
+	explicit LitLogger(std::string logFilePath);
 
-	const std::string dumpFilePath;
+	std::string getSystemTimeAndDate();
+
+	bool createLogFile(const std::string* logFilePath);
+
+	void setLitVerbose(LitLogger::LitVerbose verboseLevel = LitLogger::LitVerbose::LitInfo);
+	
+	LitVerbose m_verboseLevel = LitVerbose::LitInfo;
+	std::ofstream m_logFileStream;
+	std::string m_dumpFilePath;
 };
