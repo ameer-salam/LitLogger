@@ -14,6 +14,12 @@ public:
 		LitFatal
 	};
 
+	//for Windows systems, if the file path you provide is an empty string,
+	//the log file will be created in the same directory as the source file.
+	
+	//for custom file path, provide the directory path only, the logger will create the log file inside that directory.
+	//example: "C:\Users\ameer\OneDrive\Documents\ameerProjects" -> pass the argument as
+	// "C:\\Users\\ameer\\OneDrive\\Documents\\ameerProjects"
 	static LitLogger& defaul_LitLogger(const std::string& litDumpFilePath = "");
 
 
