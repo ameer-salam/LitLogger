@@ -3,15 +3,17 @@
 #include <time.h>
 #include <ctime>
 #include <fstream>
+#include <filesystem>
+#include <ctime>
+#include <cstdio>
 
-
-//improvements 
+// improvements
 /*
 1. thread safety
 2. passing a different path will be ignored befause of static instance in defaul_LitLogger
 3. split initialization and get instance functions
 4. minimize the includes
-5. use PIMPL 
+5. use PIMPL
 6. implement templates std::format
 7. 	include/litLogger.h (Public API)
 	src/litLogger.cpp (Implementation)
@@ -22,62 +24,132 @@
 10. Namespace
 */
 
-LitLogger::LitLogger(std::string logFilePath){
-	std::string time = this->getSystemTimeAndDate();
-	std::string litLogFileName = "litLoggerDump_" + time + ".txt";;
-	std::string litLogFilePath;
-
-	if(logFilePath == ""){
-		m_dumpFilePath = __FILE__;
-		std::string sourcePath = m_dumpFilePath.substr(0, m_dumpFilePath.find_last_of("\\/"));
-		logFilePath = sourcePath + "\\" + litLogFileName;
-	}
-	else{
-		logFilePath = logFilePath + "\\" + litLogFileName;
-	}
-
-	bool fileCreated = this->createLogFile(&logFilePath);
-	if(!fileCreated){
-		std::cout << "failed to create a dump file at : " << logFilePath << std::endl;
-	}
+// this is a getter function to get the instane of the logger
+LitLogger &LitLogger::getLitLoggerInstance()
+{
+	static LitLogger instance;
+	return instance;
 }
 
-void LitLogger::setLitVerbose(LitVerbose verboseLevel){
-	if(m_verboseLevel != verboseLevel){
+void LitLogger::litTrace(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [TRACE] : " + msg + "\n"));
+}
+
+void LitLogger::litInfo(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [INFO] : " + msg + "\n"));
+}
+
+void LitLogger::litMessage(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [MESSAGE] : " + msg + "\n"));
+}
+
+void LitLogger::litDebug(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [DEBUG] : " + msg + "\n"));
+}
+
+void LitLogger::litCritical(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [CRITICAL] : " + msg + "\n"));
+}
+
+void LitLogger::litFatal(const std::string &msg)
+{
+	getLitLoggerInstance().flushMessage((getLitLoggerInstance().getSystemTime() + " [FATAL] : " + msg + "\n"));
+}
+
+std::string LitLogger::getSystemTime()
+{
+	std::string systemTime = "";
+	time_t sysTime = time(NULL);
+	tm sysTimeStruct;
+	localtime_r(&sysTime, &sysTimeStruct);
+	char buffer[72];
+
+	std::snprintf(
+		buffer,
+		sizeof(buffer),
+		"%02d:%02d:%02d_%02d:%02d:%04d",
+		sysTimeStruct.tm_hour,
+		sysTimeStruct.tm_min,
+		sysTimeStruct.tm_sec,
+		sysTimeStruct.tm_mday,
+		sysTimeStruct.tm_mon + 1,
+		sysTimeStruct.tm_year + 1900);
+	return buffer;
+}
+
+void LitLogger::flushMessage(const std::string &msg)
+{
+	if (m_sinkFileOpen)
+    {
+        m_logFileStream << msg;
+        m_logFileStream.flush();
+    }
+}
+
+LitLogger::LitLogger()
+{
+	initializeLogger();
+}
+
+void LitLogger::initializeLogger()
+{
+	std::string timeAtCreation = getTimeAndDate();
+
+    std::filesystem::path logPath =
+        std::filesystem::current_path()
+        / ("litLoggerDump_" + timeAtCreation + ".txt");
+
+    m_logDumpFilePath = logPath.string();
+
+    initializeSink(m_logDumpFilePath);
+}
+
+void LitLogger::initializeSink(const std::string &dumpFilePath)
+{
+	m_logFileStream.open(
+        dumpFilePath,
+        std::ios::out | std::ios::app
+    );
+
+    if (m_logFileStream.is_open())
+    {
+        m_sinkFileOpen = true;
+    }
+    else
+    {
+        std::cerr << "Failed to open log file: " << dumpFilePath << '\n';
+    }
+}
+
+void LitLogger::setLitVerbose(LitVerbose verboseLevel)
+{
+	if (m_verboseLevel != verboseLevel)
+	{
 		m_verboseLevel = verboseLevel;
-		std::cout << "LitLogger::Verbosity Changed to " << (int)m_verboseLevel;
 	}
 	return;
 }
 
-LitLogger& LitLogger::defaul_LitLogger(const std::string& litDumpFilePath){
-	static LitLogger instance(litDumpFilePath);
-	return instance;
-}	
+std::string LitLogger::getTimeAndDate()
+{
+	std::time_t currentEpochTime = std::time(nullptr);
+	std::tm currentLocalTime;
+	localtime_r(&currentEpochTime, &currentLocalTime);
 
-int main(){
-	LitLogger& logger = LitLogger::defaul_LitLogger("C:\\Users\\ameer\\OneDrive\\Documents\\ameerProjects");
-	return 0;
-}
+	auto timeFormat = [](int v)
+	{
+		return (v < 10 ? "0" : "") + std::to_string(v);
+	};
 
+	std::string timeAndDate =
+		timeFormat(currentLocalTime.tm_hour) + "." +
+		timeFormat(currentLocalTime.tm_min) + "." +
+		timeFormat(currentLocalTime.tm_sec) + "_";
 
-std::string LitLogger::getSystemTimeAndDate(){
-	std::time_t currentEpochTime = time(nullptr);
-	std::tm* currentLocalTime = localtime(&currentEpochTime);
-	std::string timeAndDate = std::to_string(currentLocalTime->tm_hour) + "." + std::to_string(currentLocalTime->tm_min) + "." + std::to_string(currentLocalTime->tm_sec) + "_" +
-		std::to_string(currentLocalTime->tm_mday) + "-" + std::to_string(currentLocalTime->tm_mon + 1) + "-" + std::to_string(currentLocalTime->tm_year + 1900);
-	std::cout << "Current System time returned : " << timeAndDate << std::endl;
 	return timeAndDate;
-}
-
-bool LitLogger::createLogFile(const std::string* logFilePath){
-	m_logFileStream = std::ofstream();
-	m_logFileStream.open(*logFilePath, std::ios::out);
-	if(m_logFileStream.is_open()){
-		std::cout << "Log file created successfully at: " << *logFilePath << std::endl;
-	}
-	else{
-		return false;
-	}
-	return true;
 }
